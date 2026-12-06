@@ -2,6 +2,8 @@
 name = "sigmaos_process"
 version = "0.1.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+description = "SigmaOS process component"
 description = "Process descriptor lifecycle, thread scheduler, signal delivery, and capability tables"
 
 [lib]
