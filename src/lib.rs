@@ -12,12 +12,12 @@ use std::fmt;
 /// Task states (mirrors `TASK_*` in the kernel scheduler).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProcessState {
-    Ready,      // runnable, waiting for a CPU
-    Running,    // on-CPU
-    Blocked,    // sleeping on I/O or event
-    Stopped,    // job-control stop (SIGSTOP/SIGTSTP)
-    Zombie,     // exited, awaiting wait()/reap
-    Dead,       // reaped
+    Ready,   // runnable, waiting for a CPU
+    Running, // on-CPU
+    Blocked, // sleeping on I/O or event
+    Stopped, // job-control stop (SIGSTOP/SIGTSTP)
+    Zombie,  // exited, awaiting wait()/reap
+    Dead,    // reaped
 }
 
 impl ProcessState {
@@ -32,8 +32,8 @@ impl ProcessState {
 /// Scheduling policy classes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SchedPolicy {
-    Other = 0,   // SCHED_OTHER / CFS
-    Fifo = 1,    // SCHED_FIFO
+    Other = 0,      // SCHED_OTHER / CFS
+    Fifo = 1,       // SCHED_FIFO
     RoundRobin = 2, // SCHED_RR
     Batch = 3,
     Idle = 5,
@@ -48,8 +48,8 @@ pub struct ProcessDescriptor {
     pub pgid: u32,
     pub sid: u32,
     pub state: ProcessState,
-    pub priority: i32,   // static priority / nice-derived
-    pub nice: i32,       // -20..19
+    pub priority: i32, // static priority / nice-derived
+    pub nice: i32,     // -20..19
     pub policy: SchedPolicy,
     pub start_time_ms: u64,
     pub utime_ms: u64,
@@ -58,14 +58,20 @@ pub struct ProcessDescriptor {
 }
 
 impl ProcessDescriptor {
-    pub fn total_cpu_ms(&self) -> u64 { self.utime_ms + self.stime_ms }
+    pub fn total_cpu_ms(&self) -> u64 {
+        self.utime_ms + self.stime_ms
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProcError {
     NotFound(u32),
     DuplicatePid(u32),
-    IllegalTransition { pid: u32, from: ProcessState, to: ProcessState },
+    IllegalTransition {
+        pid: u32,
+        from: ProcessState,
+        to: ProcessState,
+    },
     InitCannotExit,
     NiceOutOfRange(i32),
 }
@@ -75,8 +81,11 @@ impl fmt::Display for ProcError {
         match self {
             Self::NotFound(p) => write!(f, "no such process {}", p),
             Self::DuplicatePid(p) => write!(f, "pid {} already exists", p),
-            Self::IllegalTransition { pid, from, to } =>
-                write!(f, "pid {}: illegal state transition {:?} -> {:?}", pid, from, to),
+            Self::IllegalTransition { pid, from, to } => write!(
+                f,
+                "pid {}: illegal state transition {:?} -> {:?}",
+                pid, from, to
+            ),
             Self::InitCannotExit => write!(f, "pid 1 cannot exit"),
             Self::NiceOutOfRange(n) => write!(f, "nice value {} out of range [-20, 19]", n),
         }
@@ -95,41 +104,78 @@ pub struct ProcessTable {
 
 impl Default for ProcessTable {
     fn default() -> Self {
-        let mut t = Self { procs: BTreeMap::new(), next_pid: 2, now_ms: 0 };
+        let mut t = Self {
+            procs: BTreeMap::new(),
+            next_pid: 2,
+            now_ms: 0,
+        };
         // pid 1: init — always present, cannot exit
-        t.procs.insert(1, ProcessDescriptor {
-            pid: 1, ppid: 0, pgid: 1, sid: 1,
-            state: ProcessState::Running,
-            priority: 120, nice: 0, policy: SchedPolicy::Other,
-            start_time_ms: 0, utime_ms: 0, stime_ms: 0, children: vec![],
-        });
+        t.procs.insert(
+            1,
+            ProcessDescriptor {
+                pid: 1,
+                ppid: 0,
+                pgid: 1,
+                sid: 1,
+                state: ProcessState::Running,
+                priority: 120,
+                nice: 0,
+                policy: SchedPolicy::Other,
+                start_time_ms: 0,
+                utime_ms: 0,
+                stime_ms: 0,
+                children: vec![],
+            },
+        );
         t
     }
 }
 
 impl ProcessTable {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
-    pub fn len(&self) -> usize { self.procs.len() }
-    pub fn is_empty(&self) -> bool { self.procs.is_empty() }
-    pub fn get(&self, pid: u32) -> Option<&ProcessDescriptor> { self.procs.get(&pid) }
-    pub fn get_mut(&mut self, pid: u32) -> Option<&mut ProcessDescriptor> { self.procs.get_mut(&pid) }
+    pub fn len(&self) -> usize {
+        self.procs.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.procs.is_empty()
+    }
+    pub fn get(&self, pid: u32) -> Option<&ProcessDescriptor> {
+        self.procs.get(&pid)
+    }
+    pub fn get_mut(&mut self, pid: u32) -> Option<&mut ProcessDescriptor> {
+        self.procs.get_mut(&pid)
+    }
 
-    pub fn advance_time(&mut self, ms: u64) { self.now_ms += ms; }
-    pub fn now(&self) -> u64 { self.now_ms }
+    pub fn advance_time(&mut self, ms: u64) {
+        self.now_ms += ms;
+    }
+    pub fn now(&self) -> u64 {
+        self.now_ms
+    }
 
     /// Fork: create a child of `parent_pid`. Fails if parent missing.
-    pub fn spawn(&mut self, parent_pid: u32, policy: SchedPolicy, nice: i32)
-        -> Result<u32, ProcError>
-    {
+    pub fn spawn(
+        &mut self,
+        parent_pid: u32,
+        policy: SchedPolicy,
+        nice: i32,
+    ) -> Result<u32, ProcError> {
         if !(-20..=19).contains(&nice) {
             return Err(ProcError::NiceOutOfRange(nice));
         }
         let (pgid, sid) = {
-            let parent = self.procs.get(&parent_pid).ok_or(ProcError::NotFound(parent_pid))?;
+            let parent = self
+                .procs
+                .get(&parent_pid)
+                .ok_or(ProcError::NotFound(parent_pid))?;
             if !parent.state.is_alive() {
                 return Err(ProcError::IllegalTransition {
-                    pid: parent_pid, from: parent.state, to: ProcessState::Running,
+                    pid: parent_pid,
+                    from: parent.state,
+                    to: ProcessState::Running,
                 });
             }
             (parent.pgid, parent.sid)
@@ -145,7 +191,8 @@ impl ProcessTable {
             nice,
             policy,
             start_time_ms: self.now_ms,
-            utime_ms: 0, stime_ms: 0,
+            utime_ms: 0,
+            stime_ms: 0,
             children: vec![],
         };
         self.procs.get_mut(&parent_pid).unwrap().children.push(pid);
@@ -162,7 +209,9 @@ impl ProcessTable {
         loop {
             let pid = self.next_pid;
             self.next_pid += 1;
-            if !self.procs.contains_key(&pid) { return pid; }
+            if !self.procs.contains_key(&pid) {
+                return pid;
+            }
         }
     }
 
@@ -215,9 +264,14 @@ impl ProcessTable {
 
     /// Children of an exited process move to init (pid 1).
     fn reparent_children(&mut self, dead_pid: u32) {
-        let children: Vec<u32> = self.procs.get(&dead_pid)
-            .map(|p| p.children.clone()).unwrap_or_default();
-        if children.is_empty() { return; }
+        let children: Vec<u32> = self
+            .procs
+            .get(&dead_pid)
+            .map(|p| p.children.clone())
+            .unwrap_or_default();
+        if children.is_empty() {
+            return;
+        }
         for &c in &children {
             if let Some(child) = self.procs.get_mut(&c) {
                 child.ppid = 1;
@@ -231,8 +285,11 @@ impl ProcessTable {
     /// wait4()-style reap: collect zombie children of `parent_pid`,
     /// mark them Dead, return their pids.
     pub fn reap(&mut self, parent_pid: u32) -> Vec<u32> {
-        let children: Vec<u32> = self.procs.get(&parent_pid)
-            .map(|p| p.children.clone()).unwrap_or_default();
+        let children: Vec<u32> = self
+            .procs
+            .get(&parent_pid)
+            .map(|p| p.children.clone())
+            .unwrap_or_default();
         let mut reaped = Vec::new();
         for c in children {
             if self.procs.get(&c).map(|p| p.state) == Some(ProcessState::Zombie) {
@@ -245,16 +302,20 @@ impl ProcessTable {
 
     /// All zombies in the table.
     pub fn zombies(&self) -> Vec<u32> {
-        self.procs.values()
+        self.procs
+            .values()
             .filter(|p| p.state == ProcessState::Zombie)
-            .map(|p| p.pid).collect()
+            .map(|p| p.pid)
+            .collect()
     }
 
     /// Runnable set for the scheduler (Ready + Running).
     pub fn runnable(&self) -> Vec<u32> {
-        self.procs.values()
+        self.procs
+            .values()
             .filter(|p| p.state.is_runnable())
-            .map(|p| p.pid).collect()
+            .map(|p| p.pid)
+            .collect()
     }
 
     /// Charge CPU time to a process.
@@ -311,7 +372,10 @@ mod tests {
         let p = t.spawn_root(SchedPolicy::Other, -5).unwrap();
         assert_eq!(t.get(p).unwrap().nice, -5);
         assert_eq!(t.get(p).unwrap().priority, 125);
-        assert!(matches!(t.spawn_root(SchedPolicy::Other, 20), Err(ProcError::NiceOutOfRange(20))));
+        assert!(matches!(
+            t.spawn_root(SchedPolicy::Other, 20),
+            Err(ProcError::NiceOutOfRange(20))
+        ));
     }
 
     #[test]
@@ -321,7 +385,7 @@ mod tests {
         let a = t.spawn_root(SchedPolicy::Other, 0).unwrap();
         let b = t.spawn(a, SchedPolicy::Other, 0).unwrap();
         let c = t.spawn(b, SchedPolicy::Other, 0).unwrap(); // child of b
-        // Act: b runs then exits -> zombie; its child c reparents to init
+                                                            // Act: b runs then exits -> zombie; its child c reparents to init
         t.transition(b, ProcessState::Running).unwrap();
         t.transition(b, ProcessState::Zombie).unwrap();
         // Assert
@@ -374,10 +438,14 @@ mod tests {
         t.transition(p, ProcessState::Running).unwrap();
         t.transition(p, ProcessState::Zombie).unwrap();
         // Act & Assert
-        assert!(matches!(t.spawn(p, SchedPolicy::Other, 0),
-            Err(ProcError::IllegalTransition { .. })));
-        assert!(matches!(t.spawn(9999, SchedPolicy::Other, 0),
-            Err(ProcError::NotFound(9999))));
+        assert!(matches!(
+            t.spawn(p, SchedPolicy::Other, 0),
+            Err(ProcError::IllegalTransition { .. })
+        ));
+        assert!(matches!(
+            t.spawn(9999, SchedPolicy::Other, 0),
+            Err(ProcError::NotFound(9999))
+        ));
     }
 
     #[test]
@@ -415,7 +483,9 @@ mod tests {
         // Arrange
         let mut t = ProcessTable::new();
         // Act
-        let pids: Vec<u32> = (0..5).map(|_| t.spawn_root(SchedPolicy::Other, 0).unwrap()).collect();
+        let pids: Vec<u32> = (0..5)
+            .map(|_| t.spawn_root(SchedPolicy::Other, 0).unwrap())
+            .collect();
         // Assert
         assert_eq!(pids, vec![2, 3, 4, 5, 6]);
     }
