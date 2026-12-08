@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 /// Task states (mirrors `TASK_*` in the kernel scheduler).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ProcessState {
     Ready,   // runnable, waiting for a CPU
     Running, // on-CPU
@@ -30,7 +30,7 @@ impl ProcessState {
 }
 
 /// Scheduling policy classes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SchedPolicy {
     Other = 0,      // SCHED_OTHER / CFS
     Fifo = 1,       // SCHED_FIFO
@@ -41,7 +41,7 @@ pub enum SchedPolicy {
 }
 
 /// A process descriptor (task_struct analog).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProcessDescriptor {
     pub pid: u32,
     pub ppid: u32,
@@ -95,7 +95,7 @@ impl fmt::Display for ProcError {
 impl std::error::Error for ProcError {}
 
 /// The system process table.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct ProcessTable {
     procs: BTreeMap<u32, ProcessDescriptor>,
     next_pid: u32,
@@ -324,6 +324,22 @@ impl ProcessTable {
             p.utime_ms += user_ms;
             p.stime_ms += sys_ms;
         }
+    }
+
+    /// Iterate all descriptors in pid order.
+    pub fn iter(&self) -> impl Iterator<Item = &ProcessDescriptor> {
+        self.procs.values()
+    }
+
+    /// Serialize the table as JSON (pid-keyed map).
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
+
+    /// Load a table previously written by [`Self::to_json`].
+    /// An empty/missing store yields a fresh table with init present.
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
     }
 }
 
