@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! sigmaos-ps — process-table inspector/driver over the real
 //! ProcessTable scheduler model (spawn, states, nice, CPU accounting,

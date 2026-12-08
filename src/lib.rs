@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-process: process table with lifecycle states, parent/child
 //! tracking, nice values, and zombie reaping — the in-kernel process
 //! management core.
