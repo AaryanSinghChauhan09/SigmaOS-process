@@ -1,47 +1,31 @@
-# SigmaOS-process Component Wiki
+# SigmaOS process table
 
-## Overview
-SigmaOS-process provides component for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
+## Scope
 
-## Principles
-- **Single Responsibility**: Each component has a single well-defined purpose
-- **SigmaOS-process Abstraction**: Clear abstraction over the component's APIs and functionality
-- **Fail-Fast on SigmaOS-process Initialization Errors**: Fail-fast principle for initialization errors
-- **Deterministic SigmaOS-process Setup**: Deterministic initialization and configuration
-- **Clear Abstraction Over SigmaOS-process APIs**: Well-defined, clear APIs
-- **Composition over Inheritance for SigmaOS-process extensions**: Use composition patterns for extensions
+`SigmaOS-process` stores process descriptors and models lifecycle transitions
+for SigmaOS tools. It provides PID allocation, parent/child relationships,
+nice values, CPU counters, runnable and zombie queries, and child reaping.
+The `sigmaos-ps` command persists this model as JSON.
 
-## Architecture
-SigmaOS-process follows a SigmaOS-process pattern:
-- **SigmaOS-process Core**: Provides SigmaOS-process support, SigmaOS-process management, and SigmaOS-process tracking
-- **Management**: Supports SigmaOS-process management, SigmaOS-process configuration, and SigmaOS-process lifecycle
-- **Tracking**: Supports SigmaOS-process status, SigmaOS-process tracking, and SigmaOS-process lifecycle
-- **Error Handling**: Fail-fast on invalid SigmaOS-process configurations or unsupported SigmaOS-process types
+This component does not launch operating-system processes, schedule kernel
+tasks, deliver signals, or provide thread management. Those capabilities
+require integration with the SigmaOS kernel and are not implemented here.
 
-## API
-The component provides the following public APIs:
-- Manage a SigmaOS-process by given configuration
-- Register a SigmaOS-process by given name
-- Get SigmaOS-process status and SigmaOS-process availability
-- Track SigmaOS-process management and SigmaOS-process tracking
-- Error types for SigmaOS-process failure scenarios or unsupported SigmaOS-process types
+## Lifecycle invariants
 
-## Test Structure (Arrange-Act-ASSERT)
-All tests follow the AAA pattern:
-1. **Arrange**: Set up test environment with specific SigmaOS-process configuration
-2. **Act**: Execute the code under test (SigmaOS-process init, SigmaOS-process management)
-3. **Assert**: Verify the expected SigmaOS-process results
+- PID 1 is always present and cannot exit.
+- A process can spawn only while its parent is alive.
+- Exiting a process reparents its children to PID 1 and removes the old
+  parent's child links.
+- Reaping transitions zombie children to dead and removes their PID from the
+  reaper's child list.
+- Time and CPU accounting saturate at the largest representable value.
 
-## Development
-- Follows best practices with clear abstraction boundaries
-- SigmaOS-process initialization is best-effort; gracefully degrades on unsupported configurations
-- Comprehensive error types for all SigmaOS-process failure scenarios
-- Unit tests provided for SigmaOS-process management and configuration
-- Integration tests for full SigmaOS-process system with actual SigmaOS-process integration
+## Integration status
 
-## TODO
-- Add support for additional SigmaOS-process types
-- Expand SigmaOS-process capabilities (SigmaOS-process features, SigmaOS-process configurations, SigmaOS-process tracking)
-- Add lifecycle features (SigmaOS-process tracking, SigmaOS-process lifecycle, SigmaOS-process propagation)
-- Create integration tests with actual SigmaOS-process systems and SigmaOS-process integration
-- Implement SigmaOS-process persistence and SigmaOS-process state management
+The process table is currently a standalone model and JSON-backed CLI. A
+kernel task backend, scheduler integration, signal delivery, access control,
+and multi-process-safe persistence remain future work. CLI state replacement
+is atomic and creates private temporary files, but simultaneous commands are
+not serialized. The component manifest lists only the behavior implemented
+by this repository.

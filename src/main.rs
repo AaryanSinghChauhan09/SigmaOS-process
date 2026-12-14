@@ -1,8 +1,7 @@
 #![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! sigmaos-ps — process-table inspector/driver over the real
-//! ProcessTable scheduler model (spawn, states, nice, CPU accounting,
-//! zombie reaping).
+//! sigmaos-ps — inspector and editor for the JSON-backed process-table
+//! model (spawn, states, nice, CPU accounting, and zombie reaping).
 //!
 //! usage: sigmaos-ps <command>
 //!   ps                      list processes
@@ -20,6 +19,9 @@
 //! ~/.local/state/sigmaos/proctable.json.
 
 use std::env;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -73,11 +75,66 @@ fn load() -> Result<ProcessTable, String> {
 
 fn save(t: &ProcessTable) -> Result<(), String> {
     let path = store_path();
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    if path.file_name().is_none() {
+        return Err(format!("invalid table path {}", path.display()));
     }
-    std::fs::write(&path, t.to_json().map_err(|e| e.to_string())?)
-        .map_err(|e| format!("write {}: {e}", path.display()))
+    fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
+
+    let serialized = t.to_json().map_err(|e| e.to_string())?;
+    let mut temp_path = PathBuf::new();
+    let mut temp_file = None;
+    for attempt in 0..32u32 {
+        temp_path = parent.join(format!(
+            ".sigmaos-proctable.{}.{}.tmp",
+            std::process::id(),
+            attempt
+        ));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temp_path)
+        {
+            Ok(file) => {
+                temp_file = Some(file);
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(format!("create {}: {error}", temp_path.display()));
+            }
+        }
+    }
+    let mut temp_file = temp_file.ok_or_else(|| {
+        format!(
+            "could not allocate temporary table file beside {}",
+            path.display()
+        )
+    })?;
+
+    let write_result = (|| {
+        temp_file
+            .write_all(serialized.as_bytes())
+            .map_err(|e| format!("write {}: {e}", temp_path.display()))?;
+        temp_file
+            .sync_all()
+            .map_err(|e| format!("sync {}: {e}", temp_path.display()))?;
+        drop(temp_file);
+        fs::rename(&temp_path, &path).map_err(|e| format!("replace {}: {e}", path.display()))?;
+        OpenOptions::new()
+            .read(true)
+            .open(parent)
+            .and_then(|directory| directory.sync_all())
+            .map_err(|e| format!("sync directory {}: {e}", parent.display()))
+    })();
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    write_result
 }
 
 fn state_name(s: ProcessState) -> &'static str {

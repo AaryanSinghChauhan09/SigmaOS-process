@@ -3,14 +3,14 @@ name = "SigmaOS-process"
 tier = 0
 stability = "beta"
 language = "rust"
-description = "Process component for SigmaOS"
-upstream = ["https://github.com/Rust-for-Linux/linux"]
+description = "Persistent process-table and lifecycle model used by SigmaOS tools"
+upstream = []
 
 [contract]
-provides = ["process-lifecycle", "thread-scheduler", "signal-dispatcher"]
-depends_on = ["SigmaOS-system"]
+provides = ["process-table", "process-lifecycle-model", "zombie-reaping"]
+depends_on = []
 
 [maturity]
-status = "Implemented"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "Partial"
+test_evidence = "Existing AAA unit tests cover lifecycle basics; lifecycle and atomic persistence changes compile with cargo check --offline, tests not rerun"
+next_milestone = "Connect process descriptors to kernel task creation and scheduler state"

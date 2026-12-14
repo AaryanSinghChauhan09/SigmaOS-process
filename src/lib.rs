@@ -1,22 +1,22 @@
 #![forbid(unsafe_code)]
 //! SigmaOS-process: process table with lifecycle states, parent/child
-//! tracking, nice values, and zombie reaping — the in-kernel process
-//! management core.
+//! tracking, nice values, and zombie reaping — a process-table model for
+//! SigmaOS tools. It does not create or schedule host/kernel processes.
 //!
 //! Replaces the earlier placeholder with a real implementation:
-//! states follow the Linux task-state model, pids are allocated
-//! monotonically, children of exited parents are reparented to init (pid 1).
+//! pids are allocated monotonically, and children of exited parents are
+//! reparented to init (pid 1).
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// Task states (mirrors `TASK_*` in the kernel scheduler).
+/// Lifecycle states tracked by the process table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ProcessState {
     Ready,   // runnable, waiting for a CPU
     Running, // on-CPU
     Blocked, // sleeping on I/O or event
-    Stopped, // job-control stop (SIGSTOP/SIGTSTP)
+    Stopped, // suspended by job-control policy
     Zombie,  // exited, awaiting wait()/reap
     Dead,    // reaped
 }
@@ -30,18 +30,18 @@ impl ProcessState {
     }
 }
 
-/// Scheduling policy classes.
+/// Scheduling policy labels stored in process descriptors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SchedPolicy {
-    Other = 0,      // SCHED_OTHER / CFS
-    Fifo = 1,       // SCHED_FIFO
-    RoundRobin = 2, // SCHED_RR
+    Other = 0,
+    Fifo = 1,
+    RoundRobin = 2,
     Batch = 3,
     Idle = 5,
     Deadline = 6,
 }
 
-/// A process descriptor (task_struct analog).
+/// A process descriptor in the SigmaOS process table.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProcessDescriptor {
     pub pid: u32,
@@ -49,7 +49,7 @@ pub struct ProcessDescriptor {
     pub pgid: u32,
     pub sid: u32,
     pub state: ProcessState,
-    pub priority: i32, // static priority / nice-derived
+    pub priority: i32, // nice-derived priority
     pub nice: i32,     // -20..19
     pub policy: SchedPolicy,
     pub start_time_ms: u64,
@@ -60,7 +60,7 @@ pub struct ProcessDescriptor {
 
 impl ProcessDescriptor {
     pub fn total_cpu_ms(&self) -> u64 {
-        self.utime_ms + self.stime_ms
+        self.utime_ms.saturating_add(self.stime_ms)
     }
 }
 
@@ -151,7 +151,7 @@ impl ProcessTable {
     }
 
     pub fn advance_time(&mut self, ms: u64) {
-        self.now_ms += ms;
+        self.now_ms = self.now_ms.saturating_add(ms);
     }
     pub fn now(&self) -> u64 {
         self.now_ms
@@ -256,19 +256,27 @@ impl ProcessTable {
         if pid == 1 && to == ProcessState::Zombie {
             return Err(ProcError::InitCannotExit);
         }
-        self.procs.get_mut(&pid).unwrap().state = to;
+        if let Some(process) = self.procs.get_mut(&pid) {
+            process.state = to;
+        }
         if to == ProcessState::Zombie {
             self.reparent_children(pid);
+        } else if to == ProcessState::Dead {
+            let parent_pid = self.procs.get(&pid).map(|process| process.ppid);
+            if let Some(parent) = parent_pid.and_then(|parent_pid| self.procs.get_mut(&parent_pid))
+            {
+                parent.children.retain(|child_pid| *child_pid != pid);
+            }
         }
         Ok(())
     }
 
     /// Children of an exited process move to init (pid 1).
     fn reparent_children(&mut self, dead_pid: u32) {
-        let children: Vec<u32> = self
+        let children = self
             .procs
-            .get(&dead_pid)
-            .map(|p| p.children.clone())
+            .get_mut(&dead_pid)
+            .map(|process| std::mem::take(&mut process.children))
             .unwrap_or_default();
         if children.is_empty() {
             return;
@@ -279,11 +287,15 @@ impl ProcessTable {
             }
         }
         if let Some(init) = self.procs.get_mut(&1) {
-            init.children.extend(children);
+            for child_pid in children {
+                if !init.children.contains(&child_pid) {
+                    init.children.push(child_pid);
+                }
+            }
         }
     }
 
-    /// wait4()-style reap: collect zombie children of `parent_pid`,
+    /// Reap zombie children of `parent_pid`,
     /// mark them Dead, return their pids.
     pub fn reap(&mut self, parent_pid: u32) -> Vec<u32> {
         let children: Vec<u32> = self
@@ -293,8 +305,9 @@ impl ProcessTable {
             .unwrap_or_default();
         let mut reaped = Vec::new();
         for c in children {
-            if self.procs.get(&c).map(|p| p.state) == Some(ProcessState::Zombie) {
-                self.procs.get_mut(&c).unwrap().state = ProcessState::Dead;
+            if self.procs.get(&c).map(|p| p.state) == Some(ProcessState::Zombie)
+                && self.transition(c, ProcessState::Dead).is_ok()
+            {
                 reaped.push(c);
             }
         }
@@ -322,8 +335,8 @@ impl ProcessTable {
     /// Charge CPU time to a process.
     pub fn charge_cpu(&mut self, pid: u32, user_ms: u64, sys_ms: u64) {
         if let Some(p) = self.procs.get_mut(&pid) {
-            p.utime_ms += user_ms;
-            p.stime_ms += sys_ms;
+            p.utime_ms = p.utime_ms.saturating_add(user_ms);
+            p.stime_ms = p.stime_ms.saturating_add(sys_ms);
         }
     }
 
