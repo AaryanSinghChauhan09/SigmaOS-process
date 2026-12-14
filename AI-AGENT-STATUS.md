@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-process
-- **Description:** Process component for SigmaOS
-- **Implementation:** Rust crate — 2 source file(s), ~818 LOC
-- **Language:** rust · **Maturity:** Implemented
+- **Description:** Persistent process-table and lifecycle model used by SigmaOS tools
+- **Implementation:** Rust crate — 2 source file(s), ~888 LOC
+- **Language:** rust · **Maturity:** Partial
 - **Tests:** no `tests/` dir · **CI workflows:** 3
-- **Last commit:** docs: add STATUS.md with status, connections, AI rules, and roadmap (2026-12-08)
+- **Last commit:** fix(process): lifecycle reaping and clippy cleanup (2026-12-14)
 - **Working tree:** clean
 
 ## Connection status
@@ -20,8 +20,8 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
-- **Provides:** process-lifecycle, thread-scheduler, signal-dispatcher
-- **Depends on:** SigmaOS-system
+- **Provides:** process-table, process-lifecycle-model, zombie-reaping
+- **Depends on:** —
 
 ## AI agent rules for future development
 
