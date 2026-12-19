@@ -1,6 +1,6 @@
 ---
 name: sigmaos-process-maintenance
-description: Maintain SigmaOS-process (system): Persistent process-table and lifecycle model used by SigmaOS tools
+description: "Maintain SigmaOS-process (system): Persistent process-table and lifecycle model used by SigmaOS tools"
 ---
 
 # SigmaOS-process Maintenance & Parity Skill
