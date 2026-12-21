@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-process
 - **Description:** Persistent process-table and lifecycle model used by SigmaOS tools
-- **Implementation:** Rust crate — 2 source file(s), ~888 LOC
+- **Implementation:** Rust — 2 source file(s), ~888 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Partial
 - **Tests:** no `tests/` dir · **CI workflows:** 3
 - **Last commit:** docs: sync generated status/readme from fleet state (2026-12-21)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
