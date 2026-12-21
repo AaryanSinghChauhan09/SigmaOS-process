@@ -4,7 +4,7 @@ Persistent process-table and lifecycle model used by SigmaOS tools
 
 ## Overview
 
-`SigmaOS-process` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-process` — Persistent process-table and lifecycle model used by SigmaOS tools. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
