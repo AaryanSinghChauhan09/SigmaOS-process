@@ -12,7 +12,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Language:** rust · **Maturity:** Partial
 - **Tests:** no `tests/` dir · **CI workflows:** 3
 - **Last commit:** docs: fix AGENTS.md title component name (2026-12-20)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
