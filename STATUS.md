@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Process component for SigmaOS
+- **Description:** Persistent process-table and lifecycle model used by SigmaOS tools
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-process` · Version `0.1.0` · Kind `common_lib` · Category `Developer Tools`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
