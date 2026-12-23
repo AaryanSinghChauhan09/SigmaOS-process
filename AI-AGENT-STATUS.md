@@ -9,9 +9,9 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Component:** SigmaOS-process
 - **Description:** Persistent process-table and lifecycle model used by SigmaOS tools
 - **Implementation:** Rust — 2 source file(s), ~888 LOC + 1 shell script(s), ~78 LOC
-- **Language:** rust · **Maturity:** Partial
+- **Language:** rust · **Maturity:** Beta
 - **Tests:** no `tests/` dir · **CI workflows:** 3
-- **Last commit:** fix: define root before repo_of so check resolves deps under set -u (2026-12-22)
+- **Last commit:** chore(manifest): normalize maturity.status to canonical vocabulary (2026-12-23)
 - **Working tree:** clean
 
 ## Connection status
@@ -25,7 +25,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 ## What's next
 
-- **Declared maturity:** `Partial`
+- **Declared maturity:** `Beta`
 - **Next milestone:** Connect process descriptors to kernel task creation and scheduler state
 - **Test evidence:** Existing AAA unit tests cover lifecycle basics; lifecycle and atomic persistence changes compile with cargo check --offline, tests not rerun
 - Declared next milestone: Connect process descriptors to kernel task creation and scheduler state
