@@ -12,6 +12,6 @@ provides = ["process-table", "process-lifecycle-model", "zombie-reaping"]
 depends_on = []
 
 [maturity]
-status = "Partial"
+status = "Beta"
 test_evidence = "Existing AAA unit tests cover lifecycle basics; lifecycle and atomic persistence changes compile with cargo check --offline, tests not rerun"
 next_milestone = "Connect process descriptors to kernel task creation and scheduler state"
