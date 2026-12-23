@@ -3,7 +3,7 @@
 - **Description:** Persistent process-table and lifecycle model used by SigmaOS tools
 - **Language:** rust · **Maturity:** Partial
 - **Implementation:** Rust crate — 2 source file(s), ~888 non-empty LOC
-- **Tests:** none detected
+- **Tests:** inline/unit tests detected
 - **Provides:** `process-table`, `process-lifecycle-model`, `zombie-reaping`
 
 ## Next milestone
