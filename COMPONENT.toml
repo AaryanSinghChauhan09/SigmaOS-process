@@ -4,6 +4,7 @@ tier = 0
 stability = "beta"
 language = "rust"
 description = "Persistent process-table and lifecycle model used by SigmaOS tools"
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
