@@ -68,7 +68,7 @@ Architectural and reliability patterns inspired by mature open-source components
 
 ## What's next
 
-- **Declared maturity:** `Partial`
+- **Declared maturity:** `Beta`
 - **Next milestone:** Connect process descriptors to kernel task creation and scheduler state
 - **Test evidence:** Existing AAA unit tests cover lifecycle basics; lifecycle and atomic persistence changes compile with cargo check --offline, tests not rerun
 - Declared next milestone: Connect process descriptors to kernel task creation and scheduler state
